@@ -1,0 +1,71 @@
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:7
+    container_name: grocery-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: "123456789!"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - grocery-network
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - -u
+        - admin
+        - -p
+        - "123456789!"
+        - --authenticationDatabase
+        - admin
+        - --eval
+        - "db.adminCommand('ping')"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Node.js Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: grocery-backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      PORT: 5000
+      MONGO_URI: "mongodb://admin:123456789!@mongodb:27017/grocery-mern-app?authSource=admin"
+      JWT_SECRET: "replace_with_a_long_random_secret"
+      NODE_ENV: production
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - grocery-network
+
+  # React Frontend with Nginx
+  frontend:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: grocery-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - grocery-network
+
+volumes:
+  mongo-data:
+
+networks:
+  grocery-network:
+    driver: bridge
